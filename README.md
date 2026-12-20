@@ -2,6 +2,29 @@
 
 Asynchronous background job processing API with idempotent submissions, exponential backoff retries, pluggable queue backends, and worker scaling benchmarks.
 
+## Architecture
+
+```
+Client ──POST /jobs──► FastAPI API ──► Database (jobs table)
+                           │                  ▲
+                           │ (202 Accepted)   │ (status, progress, retries)
+                           ▼                  │
+                     Queue Backend ─────► Worker Pool
+                  (local SQLite pool       (thumbnail, csv_summary,
+                   or Redis + Celery)       flaky_demo)
+```
+
+## API Endpoints
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| `GET` | `/health` | Check API, database, and active queue backend |
+| `POST` | `/jobs` | Enqueue a job immediately (`202 Accepted`, or `200 OK` replay with `Idempotency-Key`) |
+| `GET` | `/jobs` | List recent jobs with optional `status` filter and `limit`/`offset` pagination |
+| `GET` | `/jobs/{id}` | Poll job status, progress, attempts, timestamps, and error/result URL |
+| `GET` | `/jobs/{id}/result` | Fetch result JSON once `succeeded` (`409` while running/failed) |
+| `GET` | `/jobs/{id}/artifacts/{filename}` | Download generated thumbnail files |
+
 ## Job Types
 
 - **`thumbnail`**: Resizes an uploaded image into 128px, 256px, and 512px PNG/JPEG thumbnails using Pillow and writes metadata JSON.
@@ -12,10 +35,3 @@ Asynchronous background job processing API with idempotent submissions, exponent
 
 - **Local (`QUEUE_BACKEND=local`)**: SQLite-backed atomic `UPDATE ... RETURNING` claiming with a multi-process or multi-thread worker pool (`python -m app.worker --workers 2`). Used for local tests and benchmarks.
 - **Production (`QUEUE_BACKEND=celery`)**: Celery + Redis broker (`app/celery_app.py`, `app/tasks.py`) wired with PostgreSQL in `docker-compose.yml`. Both backends share the exact same job runner and retry logic.
-
-## Job Lifecycle & Reliability
-
-`queued` → `running` → `succeeded` | `failed`
-
-- **Idempotency**: `Idempotency-Key` header prevents duplicate job creation via a unique DB constraint and `IntegrityError` replay recovery.
-- **Retries**: `TransientJobError` retries with exponential backoff and jitter up to `max_attempts`. `PermanentJobError` and unexpected errors land directly in `failed`.
