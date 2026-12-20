@@ -45,6 +45,14 @@ docker compose up --build
 
 Services include `postgres`, `redis`, `api` (port `8000`), and `worker` (Celery with concurrency 2), each with healthchecks and a shared volume for uploaded inputs and generated outputs.
 
+## Running Tests
+
+```bash
+pytest -v --cov=app --cov-report=term-missing
+```
+
+Tests cover happy paths for `thumbnail` and `csv_summary`, artifact downloads, `Idempotency-Key` deduplication and concurrent race handling, transient retry backoff vs. permanent failures, `404`/`409`/`422` responses, path-traversal protection, Celery task duplicate-claim skipping, and a 50-job mixed batch zero-loss check.
+
 ## Benchmark Script
 
 ```bash
