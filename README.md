@@ -35,3 +35,19 @@ Client ──POST /jobs──► FastAPI API ──► Database (jobs table)
 
 - **Local (`QUEUE_BACKEND=local`)**: SQLite-backed atomic `UPDATE ... RETURNING` claiming with a multi-process or multi-thread worker pool (`python -m app.worker --workers 2`). Used for local tests and benchmarks.
 - **Production (`QUEUE_BACKEND=celery`)**: Celery + Redis broker (`app/celery_app.py`, `app/tasks.py`) wired with PostgreSQL in `docker-compose.yml`. Both backends share the exact same job runner and retry logic.
+
+## Running with Docker Compose
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Services include `postgres`, `redis`, `api` (port `8000`), and `worker` (Celery with concurrency 2), each with healthchecks and a shared volume for uploaded inputs and generated outputs.
+
+## Benchmark Script
+
+```bash
+python scripts/benchmark.py --jobs 50 --worker-counts 1 2
+```
+
