@@ -97,6 +97,11 @@ docker compose up --build
 
 Services: `postgres`, `redis`, `api` (port `8000`), and `worker` (Celery concurrency 2), all with healthchecks and a shared volume for uploaded inputs and generated outputs.
 
+## Deploy to Render or Railway
+
+- **Render (`render.yaml`)**: Connect the repository as a Render Blueprint to provision the FastAPI web service (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`, healthcheck `/health`), Celery worker (`celery -A app.celery_app.celery_app worker --loglevel=info`), managed PostgreSQL, and Render Key Value (Redis) wired via `DATABASE_URL`, `CELERY_BROKER_URL`, and `CELERY_RESULT_BACKEND`.
+- **Railway (`railway.toml`)**: Deploy from the repository using the included `Dockerfile`, starting the API with `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}` and healthcheck `/health`. Attach Railway PostgreSQL and Redis services (plus a separate worker service running `celery -A app.celery_app.celery_app worker --loglevel=info` if using `QUEUE_BACKEND=celery`).
+
 ## Tests & Benchmark
 
 ```bash

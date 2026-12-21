@@ -1,0 +1,78 @@
+services:
+  - type: web
+    name: background-job-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt -r requirements-prod.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: QUEUE_BACKEND
+        value: celery
+      - key: STORAGE_DIR
+        value: ./storage
+      - key: DATABASE_URL
+        fromDatabase:
+          name: background-job-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: background-job-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: background-job-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: keyvalue
+          name: background-job-redis
+          property: connectionString
+
+  - type: worker
+    name: background-job-worker
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt -r requirements-prod.txt
+    startCommand: celery -A app.celery_app.celery_app worker --loglevel=info
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: QUEUE_BACKEND
+        value: celery
+      - key: STORAGE_DIR
+        value: ./storage
+      - key: DATABASE_URL
+        fromDatabase:
+          name: background-job-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: background-job-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: background-job-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: keyvalue
+          name: background-job-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: background-job-redis
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: background-job-db
+    plan: free
+    databaseName: jobs
+    user: jobs
